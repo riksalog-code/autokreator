@@ -1,0 +1,68 @@
+[
+  {
+    "name": "TechCrunch AI",
+    "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+    "limit": 1,
+    "enabled": true
+  },
+  {
+    "name": "The Verge AI",
+    "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+    "limit": 1,
+    "enabled": true
+  },
+  {
+    "name": "MIT Technology Review AI",
+    "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+    "limit": 1,
+    "enabled": true
+  },
+  {
+    "name": "Ars Technica AI",
+    "url": "https://arstechnica.com/ai/feed/",
+    "limit": 1,
+    "enabled": true
+  },
+  {
+    "name": "WIRED AI",
+    "url": "https://www.wired.com/feed/tag/ai/latest/rss",
+    "limit": 1,
+    "enabled": true
+  },
+  {
+    "name": "Google DeepMind Blog",
+    "url": "https://deepmind.google/blog/rss.xml",
+    "limit": 1,
+    "enabled": false
+  },
+  {
+    "name": "OpenAI News",
+    "url": "https://openai.com/news/rss.xml",
+    "limit": 1,
+    "enabled": false
+  },
+  {
+    "name": "Hugging Face Blog",
+    "url": "https://huggingface.co/blog/feed.xml",
+    "limit": 1,
+    "enabled": false
+  },
+  {
+    "name": "VentureBeat",
+    "url": "https://venturebeat.com/feed/",
+    "limit": 1,
+    "enabled": false
+  },
+  {
+    "name": "Jagat Review",
+    "url": "https://www.jagatreview.com/feed/",
+    "limit": 1,
+    "enabled": false
+  },
+  {
+    "name": "DailySocial ID",
+    "url": "https://dailysocial.id/feed",
+    "limit": 1,
+    "enabled": false
+  }
+]

@@ -1,0 +1,139 @@
+[
+  {
+    "name": "Qwen Utama (4-Max)",
+    "type": "openai_compatible",
+    "base_url": "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "model": "qwen4-max",
+    "timeout": 60,
+    "enabled": true
+  },
+  {
+    "name": "Qwen Cadangan (4-35B)",
+    "type": "openai_compatible",
+    "base_url": "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "model": "qwen4-35b-a3b",
+    "timeout": 60,
+    "enabled": true
+  },
+  {
+    "name": "OpenRouter Auto Free",
+    "type": "openai_compatible",
+    "base_url": "https://openrouter.ai/api/v1",
+    "api_key_env": "OPENROUTER_API_KEY",
+    "model": "openrouter/free",
+    "timeout": 60,
+    "extra_headers": {
+      "X-Title": "multi-agent-sosmed"
+    },
+    "enabled": true
+  },
+  {
+    "name": "OpenRouter Nemotron Lightning Free",
+    "type": "openai_compatible",
+    "base_url": "https://openrouter.ai/api/v1",
+    "api_key_env": "OPENROUTER_API_KEY",
+    "model": "nvidia/nemotron-3.5-lightning:free",
+    "timeout": 60,
+    "extra_headers": {
+      "X-Title": "multi-agent-sosmed"
+    },
+    "enabled": true
+  },
+  {
+    "name": "OpenRouter Gemma 4 31B Free",
+    "type": "openai_compatible",
+    "base_url": "https://openrouter.ai/api/v1",
+    "api_key_env": "OPENROUTER_API_KEY",
+    "model": "google/gemma-4-31b-it:free",
+    "timeout": 60,
+    "extra_headers": {
+      "X-Title": "multi-agent-sosmed"
+    },
+    "enabled": true
+  },
+  {
+    "name": "Qwen Cadangan (3.8-Flash)",
+    "type": "openai_compatible",
+    "base_url": "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "model": "qwen3.8-flash",
+    "timeout": 60,
+    "enabled": false
+  },
+  {
+    "name": "Qwen Cadangan (DeepSeek 4.1 Flash)",
+    "type": "openai_compatible",
+    "base_url": "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "model": "deepseek-v4.1-flash",
+    "timeout": 60,
+    "enabled": false
+  },
+  {
+    "name": "Qwen Plus (Kuota Gratis Habis)",
+    "type": "openai_compatible",
+    "base_url": "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "model": "qwen-plus",
+    "timeout": 60,
+    "enabled": false
+  },
+  {
+    "name": "Gemini Cadangan",
+    "type": "gemini",
+    "api_key_env": "GEMINI_API_KEY",
+    "model": "gemini-3.5-flash-lite",
+    "timeout": 60,
+    "enabled": false
+  },
+  {
+    "name": "OpenRouter Paid Flash",
+    "type": "openai_compatible",
+    "base_url": "https://openrouter.ai/api/v1",
+    "api_key_env": "OPENROUTER_API_KEY",
+    "model": "deepseek/deepseek-v4.1-flash",
+    "timeout": 60,
+    "extra_headers": {
+      "X-Title": "multi-agent-sosmed"
+    },
+    "enabled": false
+  },
+  {
+    "name": "Groq",
+    "type": "openai_compatible",
+    "base_url": "https://api.groq.com/openai/v1",
+    "api_key_env": "GROQ_API_KEY",
+    "model": "llama-3.3-70b-versatile",
+    "timeout": 60,
+    "enabled": false
+  },
+  {
+    "name": "OpenAI",
+    "type": "openai_compatible",
+    "base_url": "https://api.openai.com/v1",
+    "api_key_env": "OPENAI_API_KEY",
+    "model": "gpt-4o-mini",
+    "timeout": 60,
+    "enabled": false
+  },
+  {
+    "name": "9Router",
+    "type": "openai_compatible",
+    "base_url": "http://localhost:20128/v1",
+    "api_key_env": "NINEROUTER_API_KEY",
+    "model": "qwen",
+    "timeout": 60,
+    "enabled": false
+  },
+  {
+    "name": "xkiro",
+    "type": "openai_compatible",
+    "base_url": "https://api.xkiro.com/v1",
+    "api_key_env": "XKIRO_API_KEY",
+    "model": "qwen",
+    "timeout": 60,
+    "enabled": false
+  }
+]

@@ -1,0 +1,30 @@
+{
+  "enabled": true,
+  "match_fields": ["title", "summary"],
+  "include": [
+    "ai",
+    "llm",
+    "openai",
+    "gemini",
+    "claude",
+    "qwen",
+    "deepseek",
+    "nvidia",
+    "agent",
+    "robotics",
+    "open-source",
+    "chip",
+    "gpu"
+  ],
+  "exclude": [
+    "sponsored",
+    "podcast",
+    "deals",
+    "discount",
+    "coupon",
+    "crypto",
+    "nft",
+    "lawsuit",
+    "opinion"
+  ]
+}
