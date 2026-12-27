@@ -1,0 +1,16 @@
+# Web Dashboard & API
+fastapi>=0.115.0
+uvicorn>=0.30.0
+pydantic>=2.0.0
+python-dotenv>=1.0.0
+python-multipart>=0.0.9
+
+# LLM Providers (Gemini & OpenAI-Compatible: Qwen, OpenRouter, dll.)
+google-genai>=1.0.0
+openai>=1.40.0
+
+# Impor Video dari Link Publik (Opsional)
+yt-dlp>=2024.8.6
+
+# Build Ekstensi Rust (rust_fetcher)
+maturin>=1.7.0
