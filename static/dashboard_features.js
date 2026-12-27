@@ -753,3 +753,113 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
+// Drag & Drop Video + Pintasan Keyboard (/ untuk cari, Esc tutup modal)
+document.addEventListener("DOMContentLoaded", () => {
+  const dropzone = document.getElementById("videoDropzone");
+  const fileInput = document.getElementById("videoFileInput");
+  const fileNameLabel = document.getElementById("dropzoneFileName");
+
+  if (dropzone && fileInput) {
+    const updateLabel = () => {
+      if (fileInput.files && fileInput.files.length) {
+        const f = fileInput.files[0];
+        fileNameLabel.textContent = `${f.name} (${(f.size / (1024 * 1024)).toFixed(1)} MB)`;
+      }
+    };
+    fileInput.addEventListener("change", updateLabel);
+
+    ["dragenter", "dragover"].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dropzone-active");
+      });
+    });
+
+    ["dragleave", "drop"].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dropzone-active");
+      });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        updateLabel();
+      }
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeUpgradeModal();
+    } else if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
+      const search = document.getElementById("searchInput");
+      if (search && featureState.activeView === "drafts") {
+        e.preventDefault();
+        search.focus();
+      }
+    }
+  });
+});
+
+// ============================================================
+// LIGHT / DARK MODE, MOBILE SIDEBAR & JUDUL HALAMAN DINAMIS
+// ============================================================
+
+document.addEventListener("DOMContentLoaded", () => {
+  const htmlEl = document.documentElement;
+  const themeBtn = document.getElementById("themeToggleBtn");
+  const themeLabel = document.getElementById("themeToggleLabel");
+
+  function applyTheme(mode) {
+    const isLight = mode === "light";
+    htmlEl.classList.toggle("light-theme", isLight);
+    if (themeLabel) {
+      themeLabel.innerHTML = isLight ? '<span class="inline-flex items-center gap-2"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><span>Mode Terang</span></span>' : '<span class="inline-flex items-center gap-2"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span>Mode Gelap</span></span>';
+    }
+    localStorage.setItem("autokreator_theme", isLight ? "light" : "dark");
+  }
+
+  applyTheme(localStorage.getItem("autokreator_theme") || "dark");
+
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const next = htmlEl.classList.contains("light-theme") ? "dark" : "light";
+      applyTheme(next);
+    });
+  }
+
+  // Mobile sidebar drawer
+  const sidebar = document.getElementById("appSidebar");
+  const backdrop = document.getElementById("sidebarBackdrop");
+  const openBtn = document.getElementById("mobileMenuBtn");
+  const closeBtn = document.getElementById("closeSidebarBtn");
+
+  function toggleSidebar(open) {
+    if (!sidebar || !backdrop) return;
+    sidebar.classList.toggle("-translate-x-full", !open);
+    backdrop.classList.toggle("hidden", !open);
+  }
+
+  if (openBtn) openBtn.addEventListener("click", () => toggleSidebar(true));
+  if (closeBtn) closeBtn.addEventListener("click", () => toggleSidebar(false));
+  if (backdrop) backdrop.addEventListener("click", () => toggleSidebar(false));
+
+  // Perbarui judul halaman di topbar & tutup sidebar mobile saat pindah menu
+  const pageTitle = document.getElementById("pageTitle");
+  const titles = {
+    drafts: "Draf Konten Harian",
+    analytics: "Analitik & Performa Konten",
+    video: "Studio Editor Video Lokal",
+  };
+  document.querySelectorAll("#mainNavTabs button[data-view]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (pageTitle && titles[btn.dataset.view]) {
+        pageTitle.textContent = titles[btn.dataset.view];
+      }
+      toggleSidebar(false);
+    });
+  });
+});

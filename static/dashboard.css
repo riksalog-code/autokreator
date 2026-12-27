@@ -1,0 +1,145 @@
+/* ============================================================
+   AutoKreator — Palet Seragam (Dark Mode & Light Mode)
+   ============================================================ */
+
+/* --- DARK MODE (DEFAULT) --- */
+:root {
+  --bg-canvas: #090d16;
+  --bg-sidebar: #0d1320;
+  --bg-surface: #111827;
+  --bg-elevated: #161f33;
+  --bg-input: #0b1120;
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+}
+
+/* --- LIGHT MODE --- */
+html.light-theme {
+  --bg-canvas: #f8fafc;
+  --bg-sidebar: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --bg-input: #ffffff;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+}
+
+/* 1. Kanvas & Struktur Utama */
+body {
+  background-color: var(--bg-canvas) !important;
+  background-image: none !important;
+  color: var(--text-primary) !important;
+}
+
+#appSidebar {
+  background-color: var(--bg-sidebar) !important;
+  background-image: none !important;
+  border-right: 1px solid var(--border-subtle) !important;
+  box-shadow: none !important;
+}
+
+header {
+  background-color: var(--bg-sidebar) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+#draftFilterBar {
+  background-color: var(--bg-canvas) !important;
+  border-top: 1px solid var(--border-subtle) !important;
+}
+
+/* 2. Panel & Kartu */
+#detailPane,
+#detailPane > div:first-child,
+#view-analytics .bg-slate-900,
+#view-video .bg-slate-900,
+#upgradeModal > div {
+  background-color: var(--bg-surface) !important;
+  background-image: none !important;
+  border-color: var(--border-subtle) !important;
+  box-shadow: none !important;
+}
+
+#tabBody > div,
+#appSidebar .bg-slate-950\/70 {
+  background-color: var(--bg-elevated) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+
+/* 3. Daftar Kartu Berita */
+#draftList button[data-item-id] {
+  background-color: var(--bg-surface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+#draftList button[data-item-id]:hover {
+  background-color: var(--bg-elevated) !important;
+  border-color: var(--border-strong) !important;
+}
+
+#draftList button[data-item-id].border-indigo-500 {
+  background-color: rgba(99, 102, 241, 0.12) !important;
+  border-color: var(--accent) !important;
+  box-shadow: inset 3px 0 0 var(--accent) !important;
+}
+
+/* 4. Navigasi & Tab Aktif (Satu Aksen Indigo) */
+#mainNavTabs button.bg-indigo-600,
+#platformTabs button.bg-indigo-600 {
+  background-color: var(--accent) !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#mainNavTabs button:not(.bg-indigo-600):hover,
+#platformTabs button:not(.bg-indigo-600):hover {
+  background-color: var(--bg-elevated) !important;
+}
+
+/* 5. Input, Select & Dropdown Option (Cegah Tabrakan Warna di Windows) */
+input,
+select,
+textarea {
+  background-color: var(--bg-input) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+}
+
+select option {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25) !important;
+}
+
+/* 6. Teks & Animasi Halus */
+@keyframes akFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+#view-drafts:not(.hidden),
+#view-analytics:not(.hidden),
+#view-video:not(.hidden) {
+  animation: akFade 0.18s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}

@@ -29,6 +29,9 @@ Pipeline otomatisasi konten media sosial berbasis **Rust (RSS Fetcher)** + **Pyt
    git clone [https://github.com/](https://github.com/)<username>/autokreator.git
    cd autokreator
    python -m venv .venv# autokreator
+   .\.venv\Scripts\Activate.ps1
+   pip install fastapi uvicorn pydantic python-dotenv python-multipart google-genai openai yt-dlp
+   python dashboard.py --open
 2. **Instal seluruh dependensi Python:**
    ```bash
    pip install -r requirements.txt
