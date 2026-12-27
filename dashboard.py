@@ -413,5 +413,712 @@ def main() -> None:
     uvicorn.run(app, host=args.host, port=actual_port, log_level="warning")
 
 
+
+# ============================================================
+# PENGATURAN BYOK (CUSTOM API KEY & BASE URL)
+# ============================================================
+import os
+import urllib.request
+import urllib.error
+from pydantic import BaseModel as _ByokBaseModel
+
+_ENV_PATH = Path(".env")
+_PROVIDER_DEFAULTS = {
+    "gemini": {
+        "env_key": "GEMINI_API_KEY",
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "model": "gemini-2.5-flash",
+    },
+    "openai": {
+        "env_key": "OPENAI_API_KEY",
+        "base_url": "https://api.openai.com/v1",
+        "model": "gpt-4o-mini",
+    },
+    "groq": {
+        "env_key": "GROQ_API_KEY",
+        "base_url": "https://api.groq.com/openai/v1",
+        "model": "llama-3.3-70b-versatile",
+    },
+    "openrouter": {
+        "env_key": "OPENROUTER_API_KEY",
+        "base_url": "https://openrouter.ai/api/v1",
+        "model": "google/gemini-2.5-flash",
+    },
+    "deepseek": {
+        "env_key": "DEEPSEEK_API_KEY",
+        "base_url": "https://api.deepseek.com/v1",
+        "model": "deepseek-chat",
+    },
+    "ollama": {
+        "env_key": "OLLAMA_API_KEY",
+        "base_url": "http://localhost:11434/v1",
+        "model": "llama3.2",
+    },
+    "custom": {
+        "env_key": "CUSTOM_API_KEY",
+        "base_url": "",
+        "model": "",
+    },
+}
+
+
+def _read_env_dict() -> dict:
+    data = {}
+    if _ENV_PATH.exists():
+        for line in _ENV_PATH.read_text(encoding="utf-8").splitlines():
+            s = line.strip()
+            if not s or s.startswith("#") or "=" not in s:
+                continue
+            k, v = s.split("=", 1)
+            data[k.strip()] = v.strip().strip('"').strip("'")
+    return data
+
+
+def _write_env_updates(updates: dict):
+    lines = (
+        _ENV_PATH.read_text(encoding="utf-8").splitlines()
+        if _ENV_PATH.exists()
+        else []
+    )
+    remaining = dict(updates)
+    new_lines = []
+    for line in lines:
+        s = line.strip()
+        if s and not s.startswith("#") and "=" in s:
+            k = s.split("=", 1)[0].strip()
+            if k in remaining:
+                new_lines.append(f"{k}={remaining.pop(k)}")
+                continue
+        new_lines.append(line)
+    for k, v in remaining.items():
+        new_lines.append(f"{k}={v}")
+    _ENV_PATH.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+    for k, v in updates.items():
+        os.environ[k] = v
+
+
+def _mask_key(val: str) -> str:
+    if not val:
+        return ""
+    if len(val) <= 8:
+        return "*" * len(val)
+    return f"{val[:4]}••••••••{val[-4:]}"
+
+
+class _ByokSaveReq(_ByokBaseModel):
+    provider: str = "gemini"
+    api_key: str = ""
+    model: str = ""
+    base_url: str = ""
+
+
+@app.get("/api/settings/byok")
+def get_byok_settings():
+    env_data = _read_env_dict()
+    provider = env_data.get("LLM_PROVIDER", os.getenv("LLM_PROVIDER", "gemini")).lower()
+    if provider not in _PROVIDER_DEFAULTS:
+        provider = "gemini"
+    info = _PROVIDER_DEFAULTS[provider]
+    key_name = info["env_key"]
+    raw_key = env_data.get(key_name) or os.getenv(key_name, "")
+    base_url = env_data.get("LLM_BASE_URL") or os.getenv("LLM_BASE_URL") or info["base_url"]
+    return {
+        "provider": provider,
+        "model": env_data.get("LLM_MODEL", os.getenv("LLM_MODEL", info["model"])),
+        "base_url": base_url,
+        "configured": bool(raw_key) or provider == "ollama",
+        "masked_key": _mask_key(raw_key),
+        "keys": {
+            p: {
+                "configured": bool(env_data.get(cfg["env_key"]) or os.getenv(cfg["env_key"])) or p == "ollama",
+                "masked": _mask_key(env_data.get(cfg["env_key"]) or os.getenv(cfg["env_key"], "")),
+            }
+            for p, cfg in _PROVIDER_DEFAULTS.items()
+        },
+    }
+
+
+@app.post("/api/settings/byok")
+def save_byok_settings(req: _ByokSaveReq):
+    provider = req.provider.strip().lower()
+    if provider not in _PROVIDER_DEFAULTS:
+        raise HTTPException(status_code=400, detail="Provider tidak didukung.")
+    info = _PROVIDER_DEFAULTS[provider]
+    updates = {
+        "LLM_PROVIDER": provider,
+        "LLM_BASE_URL": req.base_url.strip() or info["base_url"],
+    }
+    if req.model.strip():
+        updates["LLM_MODEL"] = req.model.strip()
+    if req.api_key.strip():
+        updates[info["env_key"]] = req.api_key.strip()
+    elif provider == "ollama":
+        updates[info["env_key"]] = "ollama"
+    _write_env_updates(updates)
+    return get_byok_settings()
+
+
+@app.post("/api/settings/byok/test")
+def test_byok_connection(req: _ByokSaveReq):
+    provider = req.provider.strip().lower()
+    if provider not in _PROVIDER_DEFAULTS:
+        raise HTTPException(status_code=400, detail="Provider tidak didukung.")
+    env_data = _read_env_dict()
+    info = _PROVIDER_DEFAULTS[provider]
+    key_name = info["env_key"]
+    api_key = req.api_key.strip() or env_data.get(key_name) or os.getenv(key_name, "")
+    base_url = (req.base_url.strip() or env_data.get("LLM_BASE_URL") or info["base_url"]).rstrip("/")
+
+    if provider != "ollama" and not api_key:
+        raise HTTPException(status_code=400, detail="API Key belum diisi.")
+    if not base_url:
+        raise HTTPException(status_code=400, detail="Base URL belum diisi.")
+
+    if provider == "gemini" and "generativelanguage.googleapis.com" in base_url:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
+        headers = {}
+    else:
+        url = f"{base_url}/models"
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+
+    try:
+        request = urllib.request.Request(url, headers=headers, method="GET")
+        with urllib.request.urlopen(request, timeout=10) as resp:
+            if resp.status == 200:
+                return {"ok": True, "message": f"Koneksi {provider.upper()} valid!"}
+    except urllib.error.HTTPError as e:
+        raise HTTPException(status_code=400, detail=f"Ditolak server ({e.code}). Cek API Key / Base URL.")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal terhubung ke {base_url}: {e}")
+    return {"ok": True, "message": "Koneksi berhasil!"}
+# END_PENGATURAN_BYOK
+
+
+
+# ============================================================
+# PROFIL KREATOR (BRAND PERSONA - LOKAL JSON)
+# ============================================================
+from pydantic import BaseModel as _ProfileBaseModel
+
+_PROFILE_PATH = Path("creator_profile.json")
+_DEFAULT_PROFILE = {
+    "brand_name": "",
+    "niche": "Teknologi & AI",
+    "tone": "Kasual & Ramah",
+    "cta": "Follow untuk update harian dan tulis pendapatmu di komentar!",
+}
+
+
+class _CreatorProfileReq(_ProfileBaseModel):
+    brand_name: str = ""
+    niche: str = ""
+    tone: str = "Kasual & Ramah"
+    cta: str = ""
+
+
+def _load_creator_profile() -> dict:
+    if _PROFILE_PATH.exists():
+        try:
+            data = json.loads(_PROFILE_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                merged = dict(_DEFAULT_PROFILE)
+                merged.update(data)
+                return merged
+        except Exception:
+            pass
+    return dict(_DEFAULT_PROFILE)
+
+
+@app.get("/api/settings/profile")
+def get_creator_profile():
+    return _load_creator_profile()
+
+
+@app.post("/api/settings/profile")
+def save_creator_profile(req: _CreatorProfileReq):
+    data = {
+        "brand_name": req.brand_name.strip(),
+        "niche": req.niche.strip(),
+        "tone": req.tone.strip() or _DEFAULT_PROFILE["tone"],
+        "cta": req.cta.strip(),
+    }
+    _PROFILE_PATH.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return {"ok": True, "profile": data}
+
+
+
+# ============================================================
+# STUDIO AI: PIPELINE RUNNER (main.py) & GENERATOR MANUAL
+# ============================================================
+import sys
+import subprocess
+import threading
+import datetime
+import re as _studio_re
+import html as _studio_html
+from pydantic import BaseModel as _StudioBaseModel
+
+_PIPELINE_LOCK = threading.Lock()
+_PIPELINE_STATE = {
+    "status": "idle",  # idle | running | completed | error | stopped
+    "logs": [],
+    "started_at": "",
+    "finished_at": "",
+    "exit_code": None,
+    "process": None,
+}
+
+
+def _append_pipeline_log(line: str):
+    with _PIPELINE_LOCK:
+        _PIPELINE_STATE["logs"].append(line)
+        if len(_PIPELINE_STATE["logs"]) > 400:
+            _PIPELINE_STATE["logs"] = _PIPELINE_STATE["logs"][-400:]
+
+
+def _pipeline_worker():
+    script_path = Path("main.py")
+    if not script_path.exists():
+        _append_pipeline_log("[ERROR] File main.py tidak ditemukan di folder proyek.")
+        with _PIPELINE_LOCK:
+            _PIPELINE_STATE["status"] = "error"
+            _PIPELINE_STATE["finished_at"] = datetime.datetime.now().strftime("%H:%M:%S")
+        return
+
+    env = os.environ.copy()
+    env.update(_read_env_dict())
+    env["PYTHONIOENCODING"] = "utf-8"
+
+    try:
+        proc = subprocess.Popen(
+            [sys.executable, "-u", str(script_path)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+        )
+        with _PIPELINE_LOCK:
+            _PIPELINE_STATE["process"] = proc
+
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            _append_pipeline_log(line.rstrip())
+
+        code = proc.wait()
+        with _PIPELINE_LOCK:
+            _PIPELINE_STATE["exit_code"] = code
+            _PIPELINE_STATE["finished_at"] = datetime.datetime.now().strftime("%H:%M:%S")
+            if _PIPELINE_STATE["status"] != "stopped":
+                _PIPELINE_STATE["status"] = "completed" if code == 0 else "error"
+            _PIPELINE_STATE["process"] = None
+    except Exception as exc:
+        _append_pipeline_log(f"[ERROR] Gagal menjalankan main.py: {exc}")
+        with _PIPELINE_LOCK:
+            _PIPELINE_STATE["status"] = "error"
+            _PIPELINE_STATE["finished_at"] = datetime.datetime.now().strftime("%H:%M:%S")
+            _PIPELINE_STATE["process"] = None
+
+
+@app.post("/api/studio/run-pipeline")
+def studio_run_pipeline():
+    with _PIPELINE_LOCK:
+        if _PIPELINE_STATE["status"] == "running":
+            raise HTTPException(status_code=409, detail="Pipeline sedang berjalan.")
+        _PIPELINE_STATE["status"] = "running"
+        _PIPELINE_STATE["logs"] = [
+            f"[{datetime.datetime.now().strftime('%H:%M:%S')}] Memulai python main.py..."
+        ]
+        _PIPELINE_STATE["started_at"] = datetime.datetime.now().strftime("%H:%M:%S")
+        _PIPELINE_STATE["finished_at"] = ""
+        _PIPELINE_STATE["exit_code"] = None
+
+    t = threading.Thread(target=_pipeline_worker, daemon=True)
+    t.start()
+    return {"ok": True, "status": "running"}
+
+
+@app.get("/api/studio/pipeline-status")
+def studio_pipeline_status():
+    with _PIPELINE_LOCK:
+        return {
+            "status": _PIPELINE_STATE["status"],
+            "started_at": _PIPELINE_STATE["started_at"],
+            "finished_at": _PIPELINE_STATE["finished_at"],
+            "exit_code": _PIPELINE_STATE["exit_code"],
+            "logs": "\n".join(_PIPELINE_STATE["logs"]),
+        }
+
+
+@app.post("/api/studio/stop-pipeline")
+def studio_stop_pipeline():
+    with _PIPELINE_LOCK:
+        proc = _PIPELINE_STATE.get("process")
+        if proc and proc.poll() is None:
+            proc.terminate()
+            _PIPELINE_STATE["status"] = "stopped"
+            _PIPELINE_STATE["logs"].append("[INFO] Proses dihentikan oleh pengguna.")
+            return {"ok": True, "status": "stopped"}
+    return {"ok": True, "status": _PIPELINE_STATE["status"]}
+
+
+class _ManualGenReq(_StudioBaseModel):
+    topic_or_url: str
+    notes: str = ""
+
+
+def _fetch_url_context(url: str) -> tuple[str, str]:
+    """Ambil judul & potongan teks singkat dari URL berita (best-effort)."""
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "Mozilla/5.0 (AutoKreator Studio)"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw_html = resp.read(120_000).decode("utf-8", errors="ignore")
+        title_m = _studio_re.search(r"<title[^>]*>(.*?)</title>", raw_html, _studio_re.I | _studio_re.S)
+        title = _studio_html.unescape(title_m.group(1)).strip() if title_m else url
+        cleaned = _studio_re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw_html, flags=_studio_re.I | _studio_re.S)
+        cleaned = _studio_re.sub(r"<[^>]+>", " ", cleaned)
+        cleaned = _studio_re.sub(r"\s+", " ", _studio_html.unescape(cleaned)).strip()
+        return title[:180], cleaned[:2500]
+    except Exception:
+        return url, ""
+
+
+def _save_manual_draft(item: dict) -> str:
+    today = datetime.date.today().isoformat()
+    day_dir = Path("output") / today
+    day_dir.mkdir(parents=True, exist_ok=True)
+    target_json = day_dir / "konten_sosmed.json"
+
+    if target_json.exists():
+        try:
+            existing = json.loads(target_json.read_text(encoding="utf-8"))
+        except Exception:
+            existing = []
+    else:
+        # Cek struktur file konten_sosmed.json lain agar seragam
+        existing = []
+        for sample in sorted(Path("output").rglob("konten_sosmed.json"), reverse=True):
+            try:
+                sample_data = json.loads(sample.read_text(encoding="utf-8"))
+                if isinstance(sample_data, dict) and isinstance(sample_data.get("items"), list):
+                    existing = {"date": today, "items": []}
+                break
+            except Exception:
+                continue
+
+    if isinstance(existing, list):
+        existing.insert(0, item)
+    elif isinstance(existing, dict):
+        key = "items" if isinstance(existing.get("items"), list) else "drafts"
+        existing.setdefault(key, [])
+        existing[key].insert(0, item)
+    else:
+        existing = [item]
+
+    target_json.write_text(
+        json.dumps(existing, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return str(target_json)
+
+
+@app.post("/api/studio/generate-manual")
+def studio_generate_manual(req: _ManualGenReq):
+    topic_or_url = req.topic_or_url.strip()
+    notes = req.notes.strip()
+    if not topic_or_url:
+        raise HTTPException(status_code=400, detail="URL atau topik tidak boleh kosong.")
+
+    env_data = _read_env_dict()
+    provider = env_data.get("LLM_PROVIDER", os.getenv("LLM_PROVIDER", "gemini")).lower()
+    if provider not in _PROVIDER_DEFAULTS:
+        provider = "gemini"
+    info = _PROVIDER_DEFAULTS[provider]
+    api_key = env_data.get(info["env_key"]) or os.getenv(info["env_key"], "")
+    base_url = (env_data.get("LLM_BASE_URL") or os.getenv("LLM_BASE_URL") or info["base_url"]).rstrip("/")
+    model = env_data.get("LLM_MODEL") or os.getenv("LLM_MODEL") or info["model"]
+
+    if provider != "ollama" and not api_key:
+        raise HTTPException(
+            status_code=400,
+            detail=f"API Key untuk {provider.upper()} belum diatur di menu Pengaturan (BYOK).",
+        )
+    if not base_url or not model:
+        raise HTTPException(status_code=400, detail="Base URL atau Model belum diatur di menu Pengaturan (BYOK).")
+
+    is_url = topic_or_url.lower().startswith(("http://", "https://"))
+    fetched_title, fetched_text = _fetch_url_context(topic_or_url) if is_url else (topic_or_url, "")
+
+    profile = _load_creator_profile() if "_load_creator_profile" in globals() else {}
+    persona_prompt = (
+        f"Nama Brand/Channel: {profile.get('brand_name') or 'AutoKreator'}\n"
+        f"Niche: {profile.get('niche') or 'Teknologi & AI'}\n"
+        f"Gaya Bahasa: {profile.get('tone') or 'Kasual & Ramah'}\n"
+        f"CTA Default: {profile.get('cta') or 'Follow untuk update harian!'}"
+    )
+
+    user_prompt = (
+        f"Buat paket konten media sosial dalam Bahasa Indonesia berdasarkan informasi berikut.\n"
+        f"Topik/Judul: {fetched_title}\n"
+        f"URL Sumber: {topic_or_url if is_url else '-'}\n"
+        f"Catatan Tambahan: {notes or '-'}\n"
+        f"Ringkasan Artikel: {fetched_text or '(buat dari topik secara informatif & akurat)'}\n\n"
+        f"Profil Kreator:\n{persona_prompt}\n\n"
+        "BALAS HANYA DENGAN JSON VALID (tanpa markdown code fence) dengan kunci persis: "
+        '{"title": "Judul menarik", "youtube": "Skrip/deskripsi YouTube", '
+        '"tiktok": "Skrip pendek TikTok + hook + hashtag", '
+        '"instagram": "Caption Instagram + hashtag", '
+        '"facebook": "Postingan Facebook informatif"}'
+    )
+
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": "Kamu adalah asisten kreator konten profesional. Selalu keluarkan JSON valid saja."},
+            {"role": "user", "content": user_prompt},
+        ],
+        "temperature": 0.7,
+    }
+
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    endpoint = f"{base_url}/chat/completions"
+    try:
+        http_req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        with urllib.request.urlopen(http_req, timeout=60) as resp:
+            resp_json = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="ignore")[:300]
+        raise HTTPException(status_code=400, detail=f"LLM Error ({e.code}): {err_body}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal menghubungi LLM: {e}")
+
+    raw_content = (
+        resp_json.get("choices", [{}])[0]
+        .get("message", {})
+        .get("content", "")
+        .strip()
+    )
+    # Bersihkan markdown fence jika model membungkus dengan ```json ... ```
+    cleaned_json = _studio_re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_content, flags=_studio_re.S).strip()
+
+    try:
+        parsed = json.loads(cleaned_json)
+    except Exception:
+        parsed = {
+            "title": fetched_title,
+            "youtube": raw_content,
+            "tiktok": raw_content,
+            "instagram": raw_content,
+            "facebook": raw_content,
+        }
+
+    today = datetime.date.today().isoformat()
+    draft_id = topic_or_url if is_url else f"manual://{today}/{int(datetime.datetime.now().timestamp())}"
+    draft_item = {
+        "id": draft_id,
+        "link": topic_or_url if is_url else "",
+        "url": topic_or_url if is_url else "",
+        "date": today,
+        "source": "Studio AI (Manual)",
+        "title": parsed.get("title") or fetched_title,
+        "status": "Draft",
+        "youtube": parsed.get("youtube", ""),
+        "tiktok": parsed.get("tiktok", ""),
+        "instagram": parsed.get("instagram", ""),
+        "facebook": parsed.get("facebook", ""),
+        "platforms": {
+            "youtube": parsed.get("youtube", ""),
+            "tiktok": parsed.get("tiktok", ""),
+            "instagram": parsed.get("instagram", ""),
+            "facebook": parsed.get("facebook", ""),
+        },
+    }
+
+    saved_path = _save_manual_draft(draft_item)
+    return {"ok": True, "saved_to": saved_path, "draft": draft_item}
+
+
+
+# ============================================================
+# SUMBER BERITA (RSS MANAGER -> rss_feeds.json)
+# ============================================================
+from pydantic import BaseModel as _RssBaseModel
+
+_RSS_FEEDS_PATH = Path("rss_feeds.json")
+_DEFAULT_RSS_FEEDS = [
+    {"name": "TechCrunch", "url": "https://techcrunch.com/feed/", "enabled": True},
+    {"name": "The Verge", "url": "https://www.theverge.com/rss/index.xml", "enabled": True},
+    {"name": "Antara Tekno", "url": "https://www.antaranews.com/rss/tekno.xml", "enabled": True},
+]
+
+
+def _load_rss_list() -> list:
+    if _RSS_FEEDS_PATH.exists():
+        try:
+            data = json.loads(_RSS_FEEDS_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                return data
+        except Exception:
+            pass
+    _save_rss_list(_DEFAULT_RSS_FEEDS)
+    return list(_DEFAULT_RSS_FEEDS)
+
+
+def _save_rss_list(feeds: list):
+    _RSS_FEEDS_PATH.write_text(
+        json.dumps(feeds, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
+class _RssAddReq(_RssBaseModel):
+    name: str
+    url: str
+
+
+@app.get("/api/rss/feeds")
+def get_rss_feeds():
+    return {"feeds": _load_rss_list()}
+
+
+@app.post("/api/rss/feeds")
+def add_rss_feed(req: _RssAddReq):
+    name = req.name.strip()
+    url = req.url.strip()
+    if not name or not url:
+        raise HTTPException(status_code=400, detail="Nama dan URL RSS wajib diisi.")
+    if not url.lower().startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="URL RSS harus diawali http:// atau https://")
+
+    feeds = _load_rss_list()
+    if any(f.get("url", "").strip().lower() == url.lower() for f in feeds):
+        raise HTTPException(status_code=409, detail="URL RSS tersebut sudah ada di daftar.")
+
+    feeds.append({"name": name, "url": url, "enabled": True})
+    _save_rss_list(feeds)
+    return {"ok": True, "feeds": feeds}
+
+
+@app.post("/api/rss/feeds/{index}/toggle")
+def toggle_rss_feed(index: int):
+    feeds = _load_rss_list()
+    if index < 0 or index >= len(feeds):
+        raise HTTPException(status_code=404, detail="Feed tidak ditemukan.")
+    feeds[index]["enabled"] = not bool(feeds[index].get("enabled", True))
+    _save_rss_list(feeds)
+    return {"ok": True, "feeds": feeds}
+
+
+@app.delete("/api/rss/feeds/{index}")
+def delete_rss_feed(index: int):
+    feeds = _load_rss_list()
+    if index < 0 or index >= len(feeds):
+        raise HTTPException(status_code=404, detail="Feed tidak ditemukan.")
+    feeds.pop(index)
+    _save_rss_list(feeds)
+    return {"ok": True, "feeds": feeds}
+
+
+
+# ============================================================
+# EDIT DRAF INLINE (SIMPAN PERUBAHAN KE konten_sosmed.json)
+# ============================================================
+from pydantic import BaseModel as _DraftEditBaseModel
+
+
+class _DraftUpdateReq(_DraftEditBaseModel):
+    draft_id: str = ""
+    original_title: str = ""
+    date: str = ""
+    title: str = ""
+    youtube: str = ""
+    tiktok: str = ""
+    instagram: str = ""
+    facebook: str = ""
+
+
+def _match_draft_item(item: dict, draft_id: str, original_title: str) -> bool:
+    if not isinstance(item, dict):
+        return False
+    candidates = [
+        str(item.get("id") or "").strip(),
+        str(item.get("link") or "").strip(),
+        str(item.get("url") or "").strip(),
+    ]
+    if draft_id and draft_id.strip() in candidates:
+        return True
+    if original_title and str(item.get("title") or "").strip() == original_title.strip():
+        return True
+    return False
+
+
+@app.post("/api/drafts/update")
+def update_draft_inline(req: _DraftUpdateReq):
+    output_root = Path("output")
+    if not output_root.exists():
+        raise HTTPException(status_code=404, detail="Folder output tidak ditemukan.")
+
+    candidate_files = []
+    if req.date.strip():
+        dated_file = output_root / req.date.strip() / "konten_sosmed.json"
+        if dated_file.exists():
+            candidate_files.append(dated_file)
+
+    for f in sorted(output_root.rglob("konten_sosmed.json"), reverse=True):
+        if f not in candidate_files:
+            candidate_files.append(f)
+
+    for json_file in candidate_files:
+        try:
+            raw_data = json.loads(json_file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+
+        if isinstance(raw_data, list):
+            items = raw_data
+        elif isinstance(raw_data, dict):
+            key = "items" if isinstance(raw_data.get("items"), list) else "drafts"
+            items = raw_data.get(key) if isinstance(raw_data.get(key), list) else []
+        else:
+            continue
+
+        for item in items:
+            if _match_draft_item(item, req.draft_id, req.original_title):
+                if req.title.strip():
+                    item["title"] = req.title.strip()
+                item["youtube"] = req.youtube
+                item["tiktok"] = req.tiktok
+                item["instagram"] = req.instagram
+                item["facebook"] = req.facebook
+                if isinstance(item.get("platforms"), dict):
+                    item["platforms"]["youtube"] = req.youtube
+                    item["platforms"]["tiktok"] = req.tiktok
+                    item["platforms"]["instagram"] = req.instagram
+                    item["platforms"]["facebook"] = req.facebook
+
+                json_file.write_text(
+                    json.dumps(raw_data, indent=2, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+                return {"ok": True, "saved_to": str(json_file), "draft": item}
+
+    raise HTTPException(status_code=404, detail="Draf yang ingin diedit tidak ditemukan di JSON.")
+
+
 if __name__ == "__main__":
     main()

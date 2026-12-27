@@ -61,7 +61,9 @@ header {
 #detailPane > div:first-child,
 #view-analytics .bg-slate-900,
 #view-video .bg-slate-900,
-#upgradeModal > div {
+#view-settings .bg-slate-900,
+#view-rss .bg-slate-900,
+#view-studio .bg-slate-900 {
   background-color: var(--bg-surface) !important;
   background-image: none !important;
   border-color: var(--border-subtle) !important;
@@ -136,10 +138,52 @@ textarea:focus {
 
 #view-drafts:not(.hidden),
 #view-analytics:not(.hidden),
-#view-video:not(.hidden) {
+#view-video:not(.hidden),
+#view-settings:not(.hidden),
+#view-rss:not(.hidden),
+#view-studio:not(.hidden) {
   animation: akFade 0.18s ease;
 }
 
 button:active:not(:disabled) {
   transform: scale(0.98);
+}
+
+/* ============================================================
+   COLLAPSIBLE SIDEBAR (MINIMIZE MENU SAMPING KIRI)
+   ============================================================ */
+.ak-sidebar {
+  transition: width 0.22s ease, min-width 0.22s ease, padding 0.22s ease;
+}
+
+.ak-sidebar.ak-sidebar-collapsed {
+  width: 4.5rem !important;
+  min-width: 4.5rem !important;
+  max-width: 4.5rem !important;
+  padding-left: 0.65rem !important;
+  padding-right: 0.65rem !important;
+  overflow-x: hidden !important;
+}
+
+.ak-sidebar.ak-sidebar-collapsed #mainNavTabs button {
+  justify-content: center !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  gap: 0 !important;
+}
+
+.ak-sidebar.ak-sidebar-collapsed #mainNavTabs button span {
+  display: none !important;
+}
+
+.ak-sidebar.ak-sidebar-collapsed .ak-hide-on-collapse {
+  display: none !important;
+}
+
+.ak-sidebar.ak-sidebar-collapsed #akSidebarToggleWrap {
+  justify-content: center !important;
+}
+
+.ak-sidebar.ak-sidebar-collapsed #sidebarToggleBtn svg {
+  transform: rotate(180deg);
 }

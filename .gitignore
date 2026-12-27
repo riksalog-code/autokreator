@@ -41,3 +41,21 @@ quota_usage.json
 *.user
 .DS_Store
 Thumbs.db
+creator_profile.json
+backup_before_*/
+@"
+
+# Secrets & Konfigurasi Lokal
+.env
+creator_profile.json
+
+# Log, Output & Backup
+logs/
+backup_before_*/
+output/
+
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.pyc
+"@ | Add-Content -Path .gitignore -Encoding utf8

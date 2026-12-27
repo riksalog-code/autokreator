@@ -1,24 +1,12 @@
 @echo off
-setlocal enabledelayedexpansion
-
-cd /d "%~dp0"
+cd /d "C:\Users\Premio\multi-agent-sosmed"
 
 if not exist "logs" mkdir "logs"
-for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd"') do set "TODAY=%%i"
-set "LOG_FILE=logs\daily_%TODAY%.log"
 
-echo ============================================================ >> "%LOG_FILE%"
-echo [%DATE% %TIME%] Memulai pipeline AutoKreator... >> "%LOG_FILE%"
-echo ============================================================ >> "%LOG_FILE%"
+echo ================================================== >> "logs\daily_run.log"
+echo [%date% %time%] Memulai AutoKreator Pipeline >> "logs\daily_run.log"
 
-if not exist ".venv\Scripts\python.exe" (
-    echo [Error] Virtual environment .venv tidak ditemukan. Jalankan instalasi terlebih dahulu. >> "%LOG_FILE%"
-    echo [Error] Virtual environment .venv tidak ditemukan.
-    exit /b 1
-)
+call ".venv\Scripts\activate.bat"
+python main.py >> "logs\daily_run.log" 2>&1
 
-".venv\Scripts\python.exe" main.py >> "%LOG_FILE%" 2>&1
-set "EXIT_CODE=%ERRORLEVEL%"
-
-echo [%DATE% %TIME%] Selesai dengan exit code: %EXIT_CODE% >> "%LOG_FILE%"
-exit /b %EXIT_CODE%
+echo [%date% %time%] Selesai (Exit Code: %errorlevel%) >> "logs\daily_run.log"
