@@ -171,6 +171,129 @@ async def index() -> HTMLResponse:
 async def get_drafts() -> Dict[str, Any]:
     return collect_all_drafts()
 
+import json
+from pathlib import Path
+from fastapi import HTTPException
+
+
+@app.delete("/api/drafts/{item_id:path}")
+def delete_draft(item_id: str):
+    """Hapus file draf dari folder output serta bersihkan status & metrik terkait."""
+    base_dir = Path("output").resolve()
+    target = (base_dir / item_id).resolve()
+
+    # Cegah akses keluar folder output (path traversal)
+    if not str(target).startswith(str(base_dir)):
+        raise HTTPException(status_code=400, detail="Path draf tidak valid.")
+
+    # Jika item_id bukan path relatif langsung, cari berdasarkan nama file
+    if not target.exists() or not target.is_file():
+        matches = list(base_dir.rglob(f"*{Path(item_id).name}*"))
+        if not matches:
+            raise HTTPException(status_code=404, detail="File draf tidak ditemukan.")
+        target = matches[0]
+
+    try:
+        target.unlink()
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Gagal menghapus file: {exc}")
+
+    # Bersihkan entri status di dashboard_status.json jika ada
+    status_file = Path("dashboard_status.json")
+    if status_file.exists():
+        try:
+            data = json.loads(status_file.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and item_id in data:
+                del data[item_id]
+                status_file.write_text(
+                    json.dumps(data, indent=2, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+        except Exception:
+            pass
+
+    return {"ok": True, "deleted": item_id}
+
+from pydantic import BaseModel
+from pathlib import Path
+from fastapi import HTTPException
+import json
+
+
+class DeleteDraftRequest(BaseModel):
+    id: str
+
+
+@app.post("/api/drafts/delete")
+def delete_draft_item(req: DeleteDraftRequest):
+    """Hapus 1 item draf berdasarkan URL/id dari file konten_sosmed*.json."""
+    target_id = req.id.strip()
+    if not target_id:
+        raise HTTPException(status_code=400, detail="ID draf tidak valid.")
+
+    output_dir = Path("output")
+    removed_count = 0
+
+    for json_file in output_dir.rglob("konten_sosmed*.json"):
+        try:
+            raw = json.loads(json_file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+
+        changed = False
+        if isinstance(raw, list):
+            new_list = [
+                item for item in raw
+                if not (
+                    isinstance(item, dict)
+                    and target_id in (item.get("id"), item.get("link"), item.get("url"))
+                )
+            ]
+            if len(new_list) != len(raw):
+                removed_count += len(raw) - len(new_list)
+                raw = new_list
+                changed = True
+        elif isinstance(raw, dict):
+            for key in ("items", "drafts", "articles", "data"):
+                if isinstance(raw.get(key), list):
+                    orig = raw[key]
+                    new_list = [
+                        item for item in orig
+                        if not (
+                            isinstance(item, dict)
+                            and target_id in (item.get("id"), item.get("link"), item.get("url"))
+                        )
+                    ]
+                    if len(new_list) != len(orig):
+                        removed_count += len(orig) - len(new_list)
+                        raw[key] = new_list
+                        changed = True
+
+        if changed:
+            json_file.write_text(
+                json.dumps(raw, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+    if removed_count == 0:
+        raise HTTPException(status_code=404, detail="Draf tidak ditemukan di folder output.")
+
+    # Bersihkan status draf di dashboard_status.json jika ada
+    status_file = Path("dashboard_status.json")
+    if status_file.exists():
+        try:
+            st = json.loads(status_file.read_text(encoding="utf-8"))
+            if isinstance(st, dict) and target_id in st:
+                del st[target_id]
+                status_file.write_text(
+                    json.dumps(st, indent=2, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+        except Exception:
+            pass
+
+    return {"ok": True, "deleted": target_id, "removed_count": removed_count}
+
 
 @app.post("/api/status")
 async def update_status(payload: StatusUpdatePayload) -> Dict[str, Any]:

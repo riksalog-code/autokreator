@@ -863,3 +863,80 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 });
+
+// ============================================================
+// TOMBOL HAPUS DRAF (OTOMATIS DISISIPKAN KE PANEL DETAIL)
+// ============================================================
+document.addEventListener("DOMContentLoaded", () => {
+  const detailPane = document.getElementById("detailPane");
+  if (!detailPane) return;
+
+  function getActiveDraftId() {
+    const activeBtn = document.querySelector("#draftList button.border-indigo-500");
+    if (activeBtn) {
+      const id = activeBtn.dataset.itemId || activeBtn.dataset.id;
+      if (id) return id;
+    }
+    const sourceLink = detailPane.querySelector('a[href^="http"]');
+    return sourceLink ? sourceLink.getAttribute("href") : null;
+  }
+
+  function injectDeleteButton() {
+    if (detailPane.querySelector("#btnDeleteDraft")) return;
+
+    const statusSelect = detailPane.querySelector("select");
+    if (!statusSelect || !statusSelect.parentElement) return;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "btnDeleteDraft";
+    btn.textContent = "Hapus Draf";
+    btn.className =
+      "px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-600/15 hover:bg-rose-600 " +
+      "text-rose-400 hover:text-white border border-rose-500/30 transition cursor-pointer";
+
+    btn.addEventListener("click", async () => {
+      const draftId = getActiveDraftId();
+      if (!draftId) {
+        alert("ID draf tidak ditemukan.");
+        return;
+      }
+
+      const titleEl = detailPane.querySelector("h2, h3");
+      const titleText = titleEl ? titleEl.textContent.trim() : draftId;
+      if (!confirm(`Hapus draf "${titleText}" secara permanen?`)) return;
+
+      btn.disabled = true;
+      btn.textContent = "Menghapus...";
+      try {
+        const res = await fetch("/api/drafts/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: draftId }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || "Gagal menghapus draf");
+        }
+
+        detailPane.innerHTML = `
+          <div class="p-12 text-center text-slate-400 text-sm m-auto space-y-2">
+            <p class="font-medium text-slate-300">Draf berhasil dihapus</p>
+            <p class="text-xs text-slate-500">Pilih berita lain di panel kiri.</p>
+          </div>`;
+
+        const refreshBtn = document.getElementById("refreshBtn");
+        if (refreshBtn) refreshBtn.click();
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Hapus Draf";
+        alert(err.message || "Terjadi kesalahan saat menghapus draf.");
+      }
+    });
+
+    statusSelect.parentElement.appendChild(btn);
+  }
+
+  const observer = new MutationObserver(() => injectDeleteButton());
+  observer.observe(detailPane, { childList: true, subtree: true });
+});
